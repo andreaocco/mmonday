@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Today Is Monday — Drag the Day</title>
+
+<!-- Optional kid-friendly fonts (safe to remove if you prefer system fonts) -->
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+
+<style>
+  /* ====================== ORIGINAL BASE STYLES (unchanged logic) ====================== */
+  :root { --bg:#faf8f2; --ink:#1f2937; --muted:#e5e7eb; --good:#22c55e; }
+  *{ box-sizing:border-box }
+  body{ margin:0; font:16px/1.45 system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif; color:var(--ink); background:#faf8f2; min-height:100dvh; display:grid }
+  header{ display:flex; gap:10px; justify-content:space-between; align-items:center; padding:14px 16px; background:#fff; border-bottom:1px solid var(--muted) }
+  header h1{ margin:0; font-size:clamp(18px,2.4vw,26px) }
+  .controls{ display:flex; gap:8px; flex-wrap:wrap }
+  button,select,input[type="range"]{ padding:10px 12px; border:1px solid var(--muted); background:#fff; border-radius:10px; cursor:pointer }
+  main{ display:grid; grid-template-columns:1fr 360px; gap:16px; padding:16px }
+  @media (max-width:980px){ main{ grid-template-columns:1fr } }
+  .board{ display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); align-content:start }
+  .cell{ background:#fff; border:2px dashed var(--muted); border-radius:16px; padding:14px; min-height:210px; display:grid; gap:10px; align-content:start }
+  .title{ margin:0; font-weight:700 }
+  .foodWrap{ display:grid; gap:6px; place-items:center }
+  .foodWrap img{ width:100%; max-width:220px; height:120px; object-fit:contain; }
+  .slot{ min-height:70px; background:#f9fafb; border-radius:12px; display:grid; place-items:center; padding:6px }
+  .win{ border-color:var(--good)!important }
+  .tray{ background:#fff; border:1px solid var(--muted); border-radius:16px; padding:12px; display:grid; gap:10px; align-content:start; position:sticky; top:12px }
+  .grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px }
+  .card{ background:#fff; border:2px solid transparent; border-radius:12px; cursor:grab; display:grid; gap:6px; padding:8px; box-shadow:0 1px 0 rgba(0,0,0,.06) }
+  .card:focus{ outline:3px solid #93c5fd }
+  .card img{ width:100%; height:100px; object-fit:contain; display:block }
+  .drop-ok{ outline:3px solid #86efac }
+  .status{ font-size:12px; background:#eef6ee; border-radius:999px; padding:4px 10px; display:inline-block }
+  .row{ display:flex; gap:8px; align-items:center; flex-wrap:wrap }
+  small.mono{ font-family:ui-monospace, Menlo, Consolas, "Courier New", monospace; opacity:.7 }
+
+  /* ====================== COLORFUL THEME OVERRIDES (visuals only) ====================== */
+  :root{
+    --paper:#fffef8;
+    --bg-top: hsl(45 100% 96%);
+    --bg-mid: hsl(174 100% 95%);
+    --bg-bottom: hsl(280 100% 97%);
+    --ink:#1b263b;
+    --muted:#e6e7ee;
+    --accent: hsl(193 84% 44%);
+    --accent-2: hsl(340 82% 55%);
+    --accent-3: hsl(150 60% 40%);
+    --accent-4: hsl(40 90% 55%);
+    --good: hsl(153 70% 40%);
+  }
+  body{
+    color:var(--ink);
+    background:
+      radial-gradient(12px 12px at 12% 8%, rgba(0,0,0,.025) 10%, transparent 11%) repeat,
+      radial-gradient(12px 12px at 77% 73%, rgba(0,0,0,.02) 10%, transparent 11%) repeat,
+      linear-gradient(180deg, var(--bg-top), var(--bg-mid) 55%, var(--bg-bottom));
+    background-size: 220px 220px, 260px 260px, auto;
+  }
+  header{
+    border:0;
+    background:
+      linear-gradient(135deg, color-mix(in oklab, var(--accent) 92%, white 8%), color-mix(in oklab, var(--accent-2) 88%, white 12%));
+    color:#fff;
+    box-shadow: 0 8px 24px rgba(0,0,0,.10);
+    border-bottom-left-radius: 18px;
+    border-bottom-right-radius: 18px;
+  }
+  header h1{
+    color:#fff;
+    font-family: "Baloo 2", system-ui, sans-serif;
+    letter-spacing:.3px;
+  }
+  button, select, input[type="range"]{
+    border:0;
+    color:#0d1b2a;
+    background: linear-gradient(180deg, #fff, #f6f7fb);
+    box-shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 8px 18px rgba(13,27,42,.12);
+    border-radius: 999px;
+    transition: transform .08s ease, box-shadow .15s ease, background .2s ease;
+  }
+  button:hover, select:hover{
+    transform: translateY(-1px);
+    box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 12px 24px rgba(13,27,42,.16);
+  }
+  .controls button#check{
+    background: linear-gradient(180deg, color-mix(in oklab, var(--accent-3) 85%, white 15%), color-mix(in oklab, var(--accent-4) 85%, white 15%));
+    color:#073b3a;
+  }
+  .controls button#playSong{
+    background: linear-gradient(180deg, color-mix(in oklab, var(--accent) 85%, white 15%), color-mix(in oklab, var(--accent-2) 85%, white 15%));
+    color:#05354a;
+  }
+  .controls button#playEnding{
+    background: linear-gradient(180deg, #ffecd2, #fcb69f);
+    color:#5a2a00;
+  }
+  .tray, .cell{
+    background: color-mix(in oklab, var(--paper) 92%, white 8%);
+    border: 1px solid rgba(0,0,0,.04);
+    box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 8px 20px rgba(0,0,0,.08);
+  }
+  .card{
+    border: 2px solid transparent;
+    background: #fff;
+    border-radius: 18px;
+    box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 10px 18px rgba(0,0,0,.08);
+    transition: transform .12s ease, box-shadow .18s ease, border-color .2s ease;
+  }
+  .card:hover{
+    transform: translateY(-2px) scale(1.01);
+    box-shadow: 0 1px 0 rgba(255,255,255,.95) inset, 0 14px 26px rgba(0,0,0,.12);
+    border-color: color-mix(in oklab, var(--accent) 60%, white 40%);
+  }
+  .card:focus{
+    outline: none;
+    border-color: color-mix(in oklab, var(--accent-2) 70%, white 30%);
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent-2) 25%, transparent), 0 12px 22px rgba(0,0,0,.12);
+  }
+  .title{
+    font-family: "Nunito", system-ui, sans-serif;
+    font-weight: 700;
+    letter-spacing:.2px;
+  }
+  .foodWrap{
+    background: radial-gradient(60% 80% at 50% 10%, rgba(255,255,255,.9), rgba(255,255,255,.6)),
+                linear-gradient(145deg, rgba(255,255,255,.8), rgba(255,255,255,.5));
+    border-radius: 16px;
+    padding: 8px 10px;
+    border: 1px dashed color-mix(in oklab, var(--accent) 25%, #cbd5e1 75%);
+  }
+  .slot{
+    border: 2px dashed color-mix(in oklab, var(--accent) 25%, #cbd5e1 75%);
+    background: linear-gradient(180deg, rgba(255,255,255,.85), rgba(255,255,255,.65));
+    transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
+  }
+  .drop-ok{
+    outline: none;
+    border-color: color-mix(in oklab, var(--accent) 60%, white 40%);
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 18%, transparent);
+  }
+  .win{
+    border: 2px solid var(--good) !important;
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--good) 25%, transparent), 0 14px 26px rgba(0,0,0,.10);
+  }
+  .status{
+    background: linear-gradient(180deg, #f0fff4, #e6fffb);
+    color:#064e3b;
+    border: 1px solid rgba(16,185,129,.25);
+  }
+  @media (prefers-reduced-motion: reduce){
+    .card, button { transition: none !important; }
+  }
+</style>
+</head>
+
+<body>
+<header>
+  <h1 id="title">Today Is Monday — Drag the Day</h1>
+  <div class="controls">
+    <select id="mode">
+      <option value="easy">Easy (3 days + hints)</option>
+      <option value="normal" selected>Normal (5 days)</option>
+      <option value="hard">Hard (7 days, no extras)</option>
+    </select>
+
+    <select id="lang">
+      <option value="en" selected>English</option>
+      <option value="es">Español</option>
+    </select>
+
+    <select id="voice"></select>
+
+    <span class="row">
+      <small class="mono">Rate</small>
+      <input id="rate" type="range" min="0.6" max="1.4" step="0.05" value="1" />
+    </span>
+
+    <button id="newRound">New Round</button>
+    <button id="check">Check</button>
+    <button id="playSong">Play Song</button>
+    <button id="playEnding">Play Ending</button>
+  </div>
+</header>
+
+<main>
+  <section id="board" class="board" aria-label="Food board"></section>
+  <aside class="tray" aria-label="Day images">
+    <strong id="trayTitle">Day Cards</strong>
+    <div id="tray" class="grid"></div>
+    <div id="status" class="status">Drag the correct day image to each food.</div>
+    <div class="row">
+      <small id="wins" class="mono">Wins: 0</small>
+    </div>
+  </aside>
+</main>
+
+<script>
+"use strict";
+
+/* ========= STRINGS & DATA ========= */
+const STR = {
+  en: {
+    title: "Today Is Monday — Drag the Day",
+    tray: "Day Cards",
+    drag: "Drag the correct day image to each food.",
+    perfect: "Perfect menu! 🏆",
+    tryAgain: c => `You matched ${c.correct}/${c.total}. Try again.`,
+    playLine: (d, f) => `Today is ${d}. ${f}.`,
+    playSongStart: "Let's sing the menu!",
+    playEnding: "All you hungry children, come and eat it up.",
+    foods: [
+      { day:"Monday",    label:"String Beans" },
+      { day:"Tuesday",   label:"Spaghetti" },
+      { day:"Wednesday", label:"Soup (ZOOOOOP)" },
+      { day:"Thursday",  label:"Roast Beef" },
+      { day:"Friday",    label:"Fresh Fish" },
+      { day:"Saturday",  label:"Chicken" },
+      { day:"Sunday",    label:"Ice Cream" }
+    ]
+  },
+  es: {
+    title: "Hoy es lunes — Arrastra el día",
+    tray: "Tarjetas de días",
+    drag: "Arrastra la imagen del día correcta a cada comida.",
+    perfect: "¡Menú perfecto! 🏆",
+    tryAgain: c => `Asertaste ${c.correct}/${c.total}. Inténtalo de nuevo.`,
+    playLine: (d, f) => `Hoy es ${d}. ${f}.`,
+    playSongStart: "¡Cantemos el menú!",
+    playEnding: "Niños y niñas con hambre, ¡vengan y cómanlo todo!",
+    foods: [
+      { day:"Lunes",     label:"Habichuelas" },
+      { day:"Martes",    label:"Espaguetis" },
+      { day:"Miércoles", label:"Sopa (ZOOOOOP)" },
+      { day:"Jueves",    label:"Carne asada" },
+      { day:"Viernes",   label:"Pescado fresco" },
+      { day:"Sábado",    label:"Pollo" },
+      { day:"Domingo",   label:"Helado" }
+    ]
+  }
+};
+
+/* Day images (book art links) */
+const DAY_IMG_EN = {
+  "Monday":    "https://i.postimg.cc/DZssmqzx/Monday.png",
+  "Tuesday":   "https://i.postimg.cc/FRcc1jRt/tuesday.png",
+  "Wednesday": "https://i.postimg.cc/90h99rR4/Wednesday.png",
+  "Thursday":  "https://i.postimg.cc/d3jyjwrQ/thursday.png",
+  "Friday":    "https://i.postimg.cc/RZswYS8R/friday.png",
+  "Saturday":  "https://i.postimg.cc/CxPb2htJ/Saturday.png",
+  "Sunday":    "https://i.postimg.cc/3wk2QM5q/sunday.png"
+};
+const DAY_IMG_ES = {
+  "Lunes":     DAY_IMG_EN["Monday"],
+  "Martes":    DAY_IMG_EN["Tuesday"],
+  "Miércoles": DAY_IMG_EN["Wednesday"],
+  "Jueves":    DAY_IMG_EN["Thursday"],
+  "Viernes":   DAY_IMG_EN["Friday"],
+  "Sábado":    DAY_IMG_EN["Saturday"],
+  "Domingo":   DAY_IMG_EN["Sunday"]
+};
+
+/* Food images (book art links) */
+const FOOD_IMG_EN = {
+  "Monday":    "https://i.postimg.cc/NFfhL0j8/string-beans.png",
+  "Tuesday":   "https://i.postimg.cc/2y8p35SF/spaghetti.png",
+  "Wednesday": "https://i.postimg.cc/prXNydLc/zooop.png",
+  "Thursday":  "https://i.postimg.cc/0QCR8SPy/roast-beef.png",
+  "Friday":    "https://i.postimg.cc/sXJdVWs2/fish.png",
+  "Saturday":  "https://i.postimg.cc/fLvnwdDy/chicken.png",
+  "Sunday":    "https://i.postimg.cc/NMtvqDqK/Ice-cream.png"
+};
+const FOOD_IMG_ES = {
+  "Lunes":     FOOD_IMG_EN["Monday"],
+  "Martes":    FOOD_IMG_EN["Tuesday"],
+  "Miércoles": FOOD_IMG_EN["Wednesday"],
+  "Jueves":    FOOD_IMG_EN["Thursday"],
+  "Viernes":   FOOD_IMG_EN["Friday"],
+  "Sábado":    FOOD_IMG_EN["Saturday"],
+  "Domingo":   FOOD_IMG_EN["Sunday"]
+};
+
+/* ========= STATE ========= */
+const $ = s => document.querySelector(s);
+const board = $("#board");
+const tray  = $("#tray");
+const statusEl = $("#status");
+const titleEl = $("#title");
+const trayTitle = $("#trayTitle");
+const winsEl = $("#wins");
+const shuffle = a => a.sort(()=>Math.random()-0.5);
+
+let lang = localStorage.getItem("tim_lang") || "en";
+let rate = parseFloat(localStorage.getItem("tim_rate") || "1");
+let voiceName = localStorage.getItem("tim_voice") || "";
+let wins = parseInt(localStorage.getItem("tim_wins") || "0", 10);
+
+let roundPairs = [];
+let trayDays = [];
+let dragging = null;
+
+/* ========= SPEECH ========= */
+let voices = [];
+function loadVoices(){
+  if(!("speechSynthesis" in window)) return;
+  voices = speechSynthesis.getVoices();
+  const select = $("#voice");
+  select.innerHTML = "";
+  if(!voices.length){
+    const opt = document.createElement("option");
+    opt.value = "";
+    opt.textContent = "No voices available";
+    select.append(opt);
+    return;
+  }
+  voices.forEach(v => {
+    const opt = document.createElement("option");
+    opt.value = v.name;
+    opt.textContent = `${v.name} — ${v.lang}`;
+    select.append(opt);
+  });
+  const preferred = voices.find(v => (lang==="es" ? v.lang.startsWith("es") : v.lang.startsWith("en")));
+  const chosen = voiceName && voices.find(v => v.name === voiceName) || preferred || voices[0];
+  if(chosen){ select.value = chosen.name; voiceName = chosen.name; }
+}
+if("speechSynthesis" in window){
+  loadVoices();
+  window.speechSynthesis.onvoiceschanged = loadVoices;
+}
+function speak(text){
+  if(!("speechSynthesis" in window) || !text) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.rate = rate;
+  const v = voices.find(v => v.name === voiceName);
+  if(v) u.voice = v;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+
+/* ========= HELPERS ========= */
+function strings(){ return STR[lang]; }
+function dayImages(){ return lang==="es" ? DAY_IMG_ES : DAY_IMG_EN; }
+function foodImages(){ return lang==="es" ? FOOD_IMG_ES : FOOD_IMG_EN; }
+
+function buildHeaderText(){
+  titleEl.textContent = strings().title;
+  trayTitle.textContent = strings().tray;
+  statusEl.textContent = strings().drag;
+  $("#rate").value = rate;
+  winsEl.textContent = `Wins: ${wins}`;
+  $("#lang").value = lang;
+}
+
+function buildBoard(){
+  board.innerHTML = "";
+  const fImgs = foodImages();
+  roundPairs.forEach(({day, label, hint})=>{
+    const cell = document.createElement("div");
+    cell.className = "cell";
+
+    const title = document.createElement("p");
+    title.className = "title";
+    title.textContent = label;
+
+    const foodWrap = document.createElement("div");
+    foodWrap.className = "foodWrap";
+    const img = document.createElement("img");
+    img.src = fImgs[day];
+    img.alt = label;
+    img.loading = "lazy";
+    foodWrap.append(img);
+
+    const slot = document.createElement("div");
+    slot.className="slot";
+    slot.dataset.target = day;
+
+    if(hint){
+      const small = document.createElement("small");
+      small.className = "status";
+      small.textContent = day;
+      title.append(" ", small);
+    }
+    cell.append(title, foodWrap, slot);
+    board.append(cell);
+  });
+}
+
+function buildTray(){
+  tray.innerHTML = "";
+  const dImgs = dayImages();
+  trayDays.forEach(day=>{
+    const card = document.createElement("div");
+    card.className = "card";
+    card.draggable = true;
+    card.tabIndex = 0;
+    card.dataset.day = day;
+
+    const img = document.createElement("img");
+    img.src = dImgs[day];
+    img.alt = day;
+    img.loading = "lazy";
+
+    const cap = document.createElement("div");
+    cap.style.textAlign="center";
+    cap.textContent = day;
+
+    card.append(img, cap);
+    card.addEventListener("dragstart", dragStart);
+    card.addEventListener("keydown", keyPlace);
+    tray.append(card);
+  });
+}
+
+/* ========= D&D ========= */
+function dragStart(e){ dragging = this; e.dataTransfer.setData("text/plain", this.dataset.day); }
+board.addEventListener("dragover", e => e.preventDefault());
+board.addEventListener("dragenter", e => { const s=e.target.closest(".slot"); if(s) s.classList.add("drop-ok"); });
+board.addEventListener("dragleave", e => { const s=e.target.closest(".slot"); if(s) s.classList.remove("drop-ok"); });
+board.addEventListener("drop", e=>{
+  e.preventDefault();
+  const slot = e.target.closest(".slot");
+  if(!slot || !dragging) return;
+  slot.classList.remove("drop-ok");
+  placeCard(dragging.dataset.day, slot, true);
+});
+function keyPlace(e){
+  if(e.key === "Enter"){
+    const empty = [...document.querySelectorAll(".slot")].find(s => !s.querySelector(".card"));
+    if(empty) placeCard(this.dataset.day, empty, true);
+  }
+}
+function placeCard(day, slot, speakLine=false){
+  const existing = slot.querySelector(".card");
+  if(existing) tray.append(existing);
+  const card = [...tray.querySelectorAll(".card")].find(c=>c.dataset.day===day);
+  if(card) slot.append(card);
+
+  if(speakLine){
+    const pair = roundPairs.find(p => p.day === slot.dataset.target);
+    const correct = day === slot.dataset.target;
+    const line = strings().playLine(pair?.day || "", pair?.label || "");
+    if(correct) speak(line);
+  }
+}
+
+/* ========= ROUND LOGIC (NO DUPLICATES) ========= */
+function newRound(){
+  const mode = $("#mode").value;
+  const data = [...strings().foods]; // localized
+  let pool = data;
+  if(mode === "easy")   pool = data.slice(0,3);
+  if(mode === "normal") pool = data.slice(0,5);
+  // hard => all 7
+
+  // board items
+  roundPairs = shuffle(pool).map(p => ({...p, hint: mode==="easy"}));
+
+  // tray: needed + (only in easy/normal) up to 2 distractors from the unused days
+  const allDays = data.map(p => p.day);
+  const needed  = roundPairs.map(p => p.day);
+
+  let distractors = [];
+  if(mode !== "hard"){
+    const available = allDays.filter(d => !needed.includes(d));
+    distractors = shuffle(available).slice(0, Math.min(2, available.length));
+  }
+  trayDays = shuffle([...new Set([...needed, ...distractors])]); // ensure no duplicates
+
+  buildHeaderText();
+  buildBoard();
+  buildTray();
+  document.querySelectorAll(".cell").forEach(c=>c.classList.remove("win"));
+}
+
+function check(){
+  let correct = 0, total = roundPairs.length;
+  document.querySelectorAll(".slot").forEach(slot=>{
+    const target = slot.dataset.target;
+    const placed = slot.querySelector(".card")?.dataset.day;
+    const ok = placed === target;
+    slot.parentElement.classList.toggle("win", ok);
+    if(ok) correct++;
+  });
+  if(correct === total){
+    statusEl.textContent = strings().perfect;
+    wins++; localStorage.setItem("tim_wins", wins); winsEl.textContent = `Wins: ${wins}`;
+    confetti();
+  }else{
+    statusEl.textContent = strings().tryAgain({correct,total});
+  }
+}
+
+/* ========= PLAYBACK ========= */
+async function playSong(){
+  speak(strings().playSongStart);
+  for(const p of roundPairs){
+    await waitVoices();
+    speak(strings().playLine(p.day, p.label));
+    await sleep(1100 / rate + 300);
+  }
+}
+function playEnding(){ speak(strings().playEnding); }
+function sleep(ms){ return new Promise(r=>setTimeout(r, ms)); }
+function waitVoices(){ return new Promise(r=>{
+  if(!("speechSynthesis" in window)) return r();
+  if(voices.length) return r();
+  const int = setInterval(()=>{ if(voices.length){ clearInterval(int); r(); } }, 100);
+}); }
+
+/* ========= CONFETTI ========= */
+function confetti(){
+  const n=60;
+  for(let i=0;i<n;i++){
+    const p=document.createElement("div");
+    p.style.cssText=`position:fixed;top:-10px;left:${Math.random()*100}vw;width:8px;height:8px;background:hsl(${Math.random()*360} 90% 60%);border-radius:2px;pointer-events:none;transform:translateY(0);transition:transform 1s ease-out;z-index:9999`;
+    document.body.append(p);
+    requestAnimationFrame(()=>p.style.transform=`translateY(${120+Math.random()*60}vh) rotate(${Math.random()*720}deg)`);
+    setTimeout(()=>p.remove(),1200);
+  }
+}
+
+/* ========= EVENTS ========= */
+$("#newRound").addEventListener("click", newRound);
+$("#check").addEventListener("click", check);
+$("#playSong").addEventListener("click", playSong);
+$("#playEnding").addEventListener("click", playEnding);
+
+$("#mode").addEventListener("change", newRound);
+$("#lang").addEventListener("change", e=>{
+  lang = e.target.value;
+  localStorage.setItem("tim_lang", lang);
+  newRound();
+});
+$("#rate").addEventListener("input", e=>{
+  rate = parseFloat(e.target.value);
+  localStorage.setItem("tim_rate", rate);
+});
+$("#voice").addEventListener("change", e=>{
+  voiceName = e.target.value;
+  localStorage.setItem("tim_voice", voiceName);
+});
+
+/* ========= INIT ========= */
+newRound();
+</script>
+</body>
+</html>
